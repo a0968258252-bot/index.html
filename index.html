@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數字猜謎大挑戰 - GitHub 遊戲</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 設定字體為 Inter，確保中文字體顯示正常 */
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <div id="game-container" class="bg-white p-8 md:p-12 rounded-xl shadow-2xl w-full max-w-md transform transition duration-500 hover:scale-[1.01] border-t-8 border-indigo-600">
+        <!-- 遊戲標題 -->
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-2 text-center">
+            數字猜謎大挑戰
+        </h1>
+        <p class="text-center text-sm text-indigo-600 mb-8">猜出 1 到 100 之間的秘密數字！</p>
+
+        <!-- 遊戲狀態/提示 -->
+        <div class="space-y-4 mb-6">
+            <div id="range-display" class="text-center text-lg font-semibold text-gray-700 p-3 bg-indigo-50 rounded-lg">
+                目前猜測範圍：1 到 100
+            </div>
+            <div id="attempt-count" class="text-center text-md font-medium text-gray-600">
+                嘗試次數：0
+            </div>
+        </div>
+
+        <!-- 輸入與操作區 -->
+        <div id="input-section" class="flex flex-col sm:flex-row gap-3 mb-6">
+            <input type="number" id="guess-input" min="1" max="100" placeholder="請輸入您的猜測數字 (1-100)"
+                   class="flex-grow p-3 border-2 border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-lg transition duration-150"
+                   onkeypress="if(event.key === 'Enter') checkGuess()">
+            <button id="guess-button" onclick="checkGuess()"
+                    class="p-3 bg-indigo-600 text-white font-bold rounded-lg shadow-md hover:bg-indigo-700 transition duration-150 active:bg-indigo-800 disabled:bg-gray-400">
+                猜測
+            </button>
+        </div>
+
+        <!-- 猜測結果訊息 -->
+        <div id="message-box" class="min-h-[4rem] flex items-center justify-center p-3 rounded-lg text-center font-bold text-xl transition-all duration-300">
+            <!-- 訊息將在此顯示 -->
+        </div>
+
+        <!-- 折扣券區塊 (勝利後顯示) -->
+        <div id="coupon-section" class="mt-8 p-6 bg-yellow-100 border-2 border-dashed border-yellow-500 rounded-lg text-center hidden">
+            <p class="text-2xl font-extrabold text-red-600 mb-3">🎉 恭喜！您獲得折扣券！ 🎉</p>
+            <p class="text-gray-800 mb-4">感謝您玩遊戲！這是您的專屬折扣代碼：</p>
+            <div class="relative inline-block">
+                <span id="coupon-code" class="text-3xl font-mono tracking-wider bg-yellow-300 text-yellow-900 p-3 rounded-md shadow-inner cursor-pointer hover:bg-yellow-400 transition duration-150">
+                    GUESSSMART20
+                </span>
+                <button onclick="copyCoupon()" class="mt-2 text-sm text-indigo-700 hover:text-indigo-900 font-medium">
+                    [點擊複製]
+                </button>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">（此代碼可在您的下一次購買中享受八折優惠！）</p>
+        </div>
+
+        <!-- 重新開始按鈕 -->
+        <div class="mt-6 flex justify-center">
+            <button id="restart-button" onclick="initGame()"
+                    class="p-3 bg-gray-200 text-gray-700 font-bold rounded-lg hover:bg-gray-300 transition duration-150 hidden">
+                重新開始
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 設定遊戲變數
+        let secretNumber;
+        let attempts;
+        let minRange = 1;
+        let maxRange = 100;
+        let isGameOver = false;
+
+        // 取得 DOM 元素
+        const guessInput = document.getElementById('guess-input');
+        const guessButton = document.getElementById('guess-button');
+        const messageBox = document.getElementById('message-box');
+        const attemptCountDisplay = document.getElementById('attempt-count');
+        const rangeDisplay = document.getElementById('range-display');
+        const couponSection = document.getElementById('coupon-section');
+        const restartButton = document.getElementById('restart-button');
+
+        // 初始化遊戲
+        function initGame() {
+            // 1. 重設遊戲狀態
+            secretNumber = Math.floor(Math.random() * 100) + 1; // 產生 1 到 100 之間的數字
+            attempts = 0;
+            minRange = 1;
+            maxRange = 100;
+            isGameOver = false;
+
+            // 2. 更新介面
+            guessInput.value = '';
+            guessInput.disabled = false;
+            guessButton.disabled = false;
+            guessButton.textContent = '猜測';
+            couponSection.classList.add('hidden');
+            restartButton.classList.add('hidden');
+            
+            // 3. 重設訊息
+            setMessage('請開始您的第一次猜測。', 'text-gray-500', 'bg-transparent');
+            updateDisplay();
+
+            console.log('秘密數字已重新生成:', secretNumber); // 僅供開發測試用
+        }
+
+        // 更新嘗試次數和範圍顯示
+        function updateDisplay() {
+            attemptCountDisplay.textContent = `嘗試次數：${attempts}`;
+            rangeDisplay.textContent = `目前猜測範圍：${minRange} 到 ${maxRange}`;
+        }
+
+        // 設定結果訊息
+        function setMessage(text, colorClass, bgColorClass) {
+            messageBox.textContent = text;
+            messageBox.className = `min-h-[4rem] flex items-center justify-center p-3 rounded-lg text-center font-bold text-xl transition-all duration-300 ${colorClass} ${bgColorClass}`;
+        }
+
+        // 檢查玩家的猜測
+        function checkGuess() {
+            if (isGameOver) {
+                setMessage('遊戲已結束，請點擊「重新開始」。', 'text-red-500', 'bg-red-100');
+                return;
+            }
+
+            const guess = parseInt(guessInput.value);
+
+            // 驗證輸入
+            if (isNaN(guess) || guess < 1 || guess > 100) {
+                setMessage('請輸入 1 到 100 之間的有效數字！', 'text-red-500', 'bg-red-100');
+                guessInput.value = '';
+                return;
+            }
+
+            attempts++;
+            updateDisplay();
+
+            if (guess === secretNumber) {
+                // 勝利
+                isGameOver = true;
+                const finalMessage = `🥳 恭喜您！只用了 ${attempts} 次就猜對了！`;
+                setMessage(finalMessage, 'text-green-700', 'bg-green-100');
+                
+                // 顯示折扣券
+                couponSection.classList.remove('hidden');
+                
+                // 禁用輸入
+                guessInput.disabled = true;
+                guessButton.disabled = true;
+                guessButton.textContent = '已獲勝';
+                
+                // 顯示重新開始按鈕
+                restartButton.classList.remove('hidden');
+
+            } else if (guess < secretNumber) {
+                // 太低了
+                setMessage('太低了！請猜一個更大的數字。', 'text-blue-700', 'bg-blue-100');
+                minRange = Math.max(minRange, guess + 1); // 更新下限
+            } else {
+                // 太高了
+                setMessage('太高了！請猜一個更小的數字。', 'text-orange-700', 'bg-orange-100');
+                maxRange = Math.min(maxRange, guess - 1); // 更新上限
+            }
+            
+            // 確保範圍顯示是最新的
+            updateDisplay(); 
+            // 清空輸入框，方便下次輸入
+            guessInput.value = '';
+            
+            // 檢查範圍是否收斂，避免玩家亂猜導致範圍錯誤
+            if (minRange > maxRange) {
+                setMessage(`錯誤！您猜錯了範圍。秘密數字是 ${secretNumber}。`, 'text-red-700', 'bg-red-100');
+                isGameOver = true;
+                restartButton.classList.remove('hidden');
+            }
+        }
+
+        // 複製折扣券代碼功能
+        function copyCoupon() {
+            const couponCode = document.getElementById('coupon-code').textContent;
+            
+            // 使用 execCommand 實現複製功能
+            const tempInput = document.createElement('input');
+            tempInput.value = couponCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    setMessage(`「${couponCode}」已成功複製到剪貼簿！`, 'text-green-700', 'bg-green-100');
+                } else {
+                    setMessage('複製失敗，請手動複製代碼。', 'text-red-700', 'bg-red-100');
+                }
+            } catch (err) {
+                setMessage('複製失敗，請手動複製代碼。', 'text-red-700', 'bg-red-100');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        // 網頁載入完成後，自動初始化遊戲
+        window.onload = initGame;
+    </script>
+</body>
+</html>
